@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function ConfirmDialog({
   open,
@@ -22,6 +22,10 @@ export default function ConfirmDialog({
   onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");
+  // Start every opening with an empty reason box (the component stays mounted while closed).
+  useEffect(() => {
+    if (!open) setReason("");
+  }, [open]);
   if (!open) return null;
 
   return (

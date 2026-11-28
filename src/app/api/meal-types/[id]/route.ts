@@ -9,6 +9,11 @@ export const PATCH = withRoute(async (req: Request, { params }: { params: { id: 
   const before = await prisma.mealType.findUnique({ where: { id: params.id } });
   if (!before) throw new ApiError("Meal type not found", "NOT_FOUND", 404);
 
+  if (body.expenseCategoryId) {
+    const category = await prisma.expenseCategory.findUnique({ where: { id: body.expenseCategoryId } });
+    if (!category) throw new ApiError("Expense head not found", "NOT_FOUND", 404);
+  }
+
   const updated = await prisma.mealType.update({ where: { id: params.id }, data: body });
   await writeAudit({
     userId: user.id,

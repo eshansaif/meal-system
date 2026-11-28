@@ -45,8 +45,8 @@ export async function getMonthlyReport(month: string, departmentId?: string) {
     where: { ...(departmentId ? { departmentId } : {}) },
     include: {
       department: true,
-      mealConsumptions: { where: { settlementMonth: month } },
-      mealResponses: { where: { date: { gte: new Date(`${month}-01T00:00:00.000Z`), lt: nextMonthStart(month) } } }
+      mealConsumptions: { where: { settlementMonth: month, mealType: { employeeBilling: "CHARGED" } } },
+      mealResponses: { where: { date: { gte: new Date(`${month}-01T00:00:00.000Z`), lt: nextMonthStart(month) }, mealType: { employeeBilling: "CHARGED" } } }
     },
     orderBy: { name: "asc" }
   });
@@ -148,4 +148,39 @@ export async function getEmployeeBill(employeeId: string, month: string) {
 function nextMonthStart(month: string) {
   const [y, m] = month.split("-").map(Number);
   return new Date(Date.UTC(m === 12 ? y + 1 : y, m === 12 ? 0 : m, 1));
+}
+
+/**
+ * Every ACTIVE employee with their response and serving status for one date —
+ * the "who is eating" list printed under the daily report summary.
+ */
+export async function getDailyRoster(mealTypeId: string, date: Date) {
+  const d = normalizeDate(date);
+  const [mealType, employees] = await Promise.all([
+    prisma.mealType.findUnique({ where: { id: mealTypeId } }),
+    prisma.employee.findMany({
+      where: { status: "ACTIVE" },
+      include: {
+        department: true,
+        mealResponses: { where: { mealTypeId, date: d } },
+        mealConsumptions: { where: { mealTypeId, date: d } }
+      },
+      orderBy: { name: "asc" }
+    })
+  ]);
+
+  const rows = employees.map((e) => {
+    const response = e.mealResponses[0];
+    const consumption = e.mealConsumptions[0];
+    return {
+      employeeCode: e.employeeCode as string,
+      name: e.name as string,
+      department: e.department.name as string,
+      response: (response ? response.status : "NO_RESPONSE") as string,
+      serving: (consumption ? consumption.servingStatus : "PENDING") as string,
+      charge: consumption ? Number(consumption.chargeAmount) : 0
+    };
+  });
+
+  return { mealTypeName: (mealType ? mealType.name : "Meal") as string, rows };
 }

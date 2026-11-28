@@ -16,16 +16,26 @@ export default function ReportsClient({ session }: { session: ServerSession }) {
   const [daily, setDaily] = useState<any>(null);
   const [monthly, setMonthly] = useState<any>(null);
   const [dept, setDept] = useState<any[]>([]);
+  const [mealTypes, setMealTypes] = useState<any[]>([]);
+  const [mealTypeId, setMealTypeId] = useState("");
+
+  useEffect(() => {
+    apiGet("/api/meal-types?onlyEnabled=true").then((r) => {
+      const tracked = r.success ? r.data.filter((m: any) => m.trackingMode === "PER_EMPLOYEE") : [];
+      setMealTypes(tracked);
+      setMealTypeId((prev) => prev || (tracked.find((m: any) => m.code === "LUNCH") || tracked[0] || { id: "" }).id);
+    });
+  }, []);
 
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    if (tab === "daily") { const r = await apiGet(`/api/reports/daily?date=${date}`); if (r.success) setDaily(r.data); }
+    if (tab === "daily") { const r = await apiGet(`/api/reports/daily?date=${date}${mealTypeId ? `&mealTypeId=${mealTypeId}` : ""}`); if (r.success) setDaily(r.data); }
     if (tab === "monthly") { const r = await apiGet(`/api/reports/monthly?month=${month}`); if (r.success) setMonthly(r.data); }
     if (tab === "department") { const r = await apiGet(`/api/reports/department?month=${month}`); if (r.success) setDept(r.data); }
     setLoading(false);
-  }, [tab, date, month]);
+  }, [tab, date, month, mealTypeId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -46,8 +56,16 @@ export default function ReportsClient({ session }: { session: ServerSession }) {
         <>
           <div className="card p-4 mb-4 flex items-end gap-3">
             <div><label className="label">Date</label><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-            <button className="btn btn-success" onClick={() => downloadFile(`/api/export/excel?report=daily&date=${date}`)}>⬇ Excel</button>
-            <button className="btn btn-purple" onClick={() => downloadFile(`/api/export/pdf?report=daily&date=${date}`)}>⬇ PDF</button>
+            {mealTypes.length > 1 && (
+              <div>
+                <label className="label">Meal</label>
+                <select className="input" value={mealTypeId} onChange={(e) => setMealTypeId(e.target.value)}>
+                  {mealTypes.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </div>
+            )}
+            <button className="btn btn-success" onClick={() => downloadFile(`/api/export/excel?report=daily&date=${date}${mealTypeId ? `&mealTypeId=${mealTypeId}` : ""}`)}>⬇ Excel</button>
+            <button className="btn btn-purple" onClick={() => downloadFile(`/api/export/pdf?report=daily&date=${date}${mealTypeId ? `&mealTypeId=${mealTypeId}` : ""}`)}>⬇ PDF</button>
           </div>
           {loading ? (
             <TableSkeleton rows={10} cols={2} />

@@ -15,7 +15,15 @@ const COLORS: Record<string, string> = {
   OVERPAID: "bg-brand-100 text-brand-700",
   ACTIVE: "bg-emerald-100 text-emerald-700",
   INACTIVE: "bg-ink-200 text-ink-600",
-  VOIDED: "bg-red-100 text-red-700"
+  VOIDED: "bg-red-100 text-red-700",
+  ADJUSTED: "bg-emerald-100 text-emerald-700",
+  RECEIVED: "bg-brand-100 text-brand-700",
+  RETURNED: "bg-violet-100 text-violet-700",
+  SENT: "bg-amber-100 text-amber-700",
+  CONFIRMED: "bg-brand-100 text-brand-700",
+  DELIVERED: "bg-emerald-100 text-emerald-700",
+  DRAFT: "bg-amber-100 text-amber-700",
+  PUBLISHED: "bg-emerald-100 text-emerald-700"
 };
 
 export default function Badge({ status }: { status: string }) {

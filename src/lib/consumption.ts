@@ -34,7 +34,9 @@ export async function setServingStatus(params: {
     ? CHARGEABLE_STATUSES.includes(params.servingStatus)
     : params.servingStatus !== "CANCELLED" && params.servingStatus !== "PENDING";
 
-  if (shouldCharge) {
+  // A FREE (fully subsidised) meal is still recorded — who was served, when — but
+  // it never creates a charge, never needs a price, and stays out of settlement.
+  if (shouldCharge && mealType.employeeBilling === "CHARGED") {
     const price = await getApplicablePrice(params.mealTypeId, date);
     unitPriceApplied = price.unitPrice;
     priceHistoryId = price.id;

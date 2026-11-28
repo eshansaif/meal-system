@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 :root {
   --bg: #f7f8fa;
 }
@@ -14,7 +12,7 @@ html, body {
 }
 
 * {
-  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 .card {
@@ -59,4 +57,136 @@ table.data-table td {
 }
 table.data-table tbody tr:hover {
   @apply bg-brand-50/40;
+}
+
+/* ------------------------------------------------------------------------- *
+ * App-like mobile experience (installed PWA and phone browsers)
+ * ------------------------------------------------------------------------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* No 300ms tap delay / accidental double-tap zoom on controls */
+button, a, .btn, [role="button"], select, summary {
+  touch-action: manipulation;
+}
+
+/* Room for the bottom tab bar (and the iPhone home indicator) */
+.app-main {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .app-main {
+    padding-bottom: 1.5rem;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-sheet-up { animation: sheet-up 0.22s ease-out; }
+.animate-fade-in { animation: fade-in 0.2s ease-out; }
+
+@media (max-width: 767px) {
+  /* 16px inputs stop iOS from zooming the page when a field is focused */
+  .input, select.input, textarea.input {
+    font-size: 16px;
+    min-height: 2.75rem;
+  }
+  .btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Every dialog becomes a bottom sheet on phones */
+@media (max-width: 639px) {
+  .fixed.inset-0.z-50.flex.items-center {
+    align-items: flex-end;
+    padding: 0 !important;
+  }
+  .fixed.inset-0.z-50.flex.items-center > .card {
+    width: 100%;
+    max-width: 100% !important;
+    max-height: 92dvh;
+    border-radius: 1.25rem 1.25rem 0 0;
+    border-bottom: 0;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up 0.22s ease-out;
+  }
+}
+
+/*
+ * Tables become stacked cards on phones. <ResponsiveTables /> copies each
+ * column heading into a data-label on every cell, so no table has to be
+ * changed by hand; wide tables never need sideways scrolling on a phone.
+ */
+@media (max-width: 639px) {
+  table.data-table,
+  table.data-table tbody,
+  table.data-table tfoot {
+    display: block;
+    width: 100%;
+  }
+  table.data-table thead {
+    display: none;
+  }
+  table.data-table tr {
+    display: block;
+    width: auto;
+    margin: 0.5rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid theme('colors.ink.100');
+    border-radius: 0.85rem;
+    background: #fff;
+  }
+  table.data-table tbody tr:hover {
+    background: #fff;
+  }
+  table.data-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: auto;
+    padding: 0.45rem 0;
+    border-bottom: 1px dashed theme('colors.ink.100');
+    text-align: right;
+  }
+  table.data-table td:last-child {
+    border-bottom: 0;
+  }
+  table.data-table td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 45%;
+    text-align: left;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: theme('colors.ink.500');
+  }
+  table.data-table td[data-label=""]::before,
+  table.data-table td[colspan]::before {
+    content: none;
+  }
+  table.data-table td[colspan] {
+    display: block;
+    text-align: center;
+    border-bottom: 0;
+  }
+  table.data-table td:empty {
+    display: none;
+  }
 }

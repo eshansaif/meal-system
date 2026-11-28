@@ -16,7 +16,8 @@ export interface ServerSession {
 const PORTAL_HOME: Partial<Record<Role, string>> = {
   EMPLOYEE: "/dashboard",
   HR_ADMIN: "/admin/dashboard",
-  SUPER_ADMIN: "/admin/dashboard"
+  SUPER_ADMIN: "/admin/dashboard",
+  CATERING: "/catering/orders"
 };
 
 export function homeFor(role: Role): string {
@@ -37,7 +38,7 @@ export async function getSessionOrRedirect(allowed?: Role[]): Promise<ServerSess
   return {
     role: user.role,
     email: user.email,
-    name: user.employee?.name ?? user.email,
+    name: user.employee?.name ?? user.name ?? user.email,
     employeeId: user.employee?.id ?? null
   };
 }
@@ -48,7 +49,7 @@ export async function getOptionalSession(): Promise<ServerSession | null> {
   return {
     role: user.role,
     email: user.email,
-    name: user.employee?.name ?? user.email,
+    name: user.employee?.name ?? user.name ?? user.email,
     employeeId: user.employee?.id ?? null
   };
 }

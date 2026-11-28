@@ -26,6 +26,7 @@ enum Role {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
+  name         String?  // display name for accounts without an Employee record (HR, catering vendor)
   passwordHash String
   role         Role
   isActive     Boolean  @default(true)
@@ -91,6 +92,7 @@ enum MealTypeCode {
   BREAKFAST
   LUNCH
   DINNER
+  SNACKS // nasta / tea-time snacks
 }
 
 model MealType {
@@ -102,9 +104,18 @@ model MealType {
   chargeOnServedOnly Boolean @default(true) // business rule: only charge for SERVED meals
   allowModificationBeforeCutoff Boolean @default(true)
 
+  // ---- Meal programme: how this meal works in your company ------------------
+  supplyMode        SupplyMode      @default(CATERER)       // CATERER = ordered from the catering vendor; HR_PURCHASE = HR buys in bulk
+  employeeBilling   EmployeeBilling @default(CHARGED)       // CHARGED = employee pays the unit price; FREE = fully subsidised
+  trackingMode      TrackingMode    @default(PER_EMPLOYEE)  // PER_EMPLOYEE = employees respond, HR marks served; HEADCOUNT = quantity only
+  expenseCategoryId String?                                  // HR_PURCHASE: the expense head whose spending is this meal's cost
+
   priceHistory     MealPriceHistory[]
   mealResponses    MealResponse[]
   mealConsumptions MealConsumption[]
+  cateringOrders   CateringOrder[]
+  mealExtras       MealExtra[]
+  dailyMenus       DailyMenu[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -114,7 +125,8 @@ model MealPriceHistory {
   id            String    @id @default(cuid())
   mealTypeId    String
   mealType      MealType  @relation(fields: [mealTypeId], references: [id])
-  unitPrice     Decimal   @db.Decimal(10, 2)
+  unitPrice     Decimal   @db.Decimal(10, 2)  // what the EMPLOYEE pays (0 for free meals)
+  unitCost      Decimal?  @db.Decimal(10, 2)  // what the COMPANY pays the caterer per meal (optional; enables subsidy reports)
   effectiveFrom DateTime // date (time truncated to 00:00 in ORG_TIMEZONE)
   effectiveTo   DateTime? // null = still active
   isActive      Boolean   @default(true)
@@ -329,4 +341,209 @@ model AuditLog {
   @@index([userId])
   @@index([action])
   @@index([createdAt])
+}
+
+// ----------------------------------------------------------------------------
+// HR EXPENSES & FUNDS (petty-cash / imprest style cost management)
+//
+// HR takes cash from Accounts (FundTransaction RECEIVED), spends it on
+// different heads (Expense, grouped by ExpenseCategory), later submits the
+// bills so Accounts can ADJUST them against the advance, and returns any
+// leftover cash (FundTransaction RETURNED).
+//
+//   Cash in Hand       = Received - Returned - Spent (active expenses)
+//   Adjusted           = active expenses Accounts has cleared
+//   Pending Adjustment = active expenses not yet cleared by Accounts
+//
+// Like payments, nothing here is hard-deleted: records are VOIDED with a
+// reason, and every change is written to the audit log.
+// ----------------------------------------------------------------------------
+
+enum RecordStatus {
+  ACTIVE
+  VOIDED
+}
+
+enum AdjustmentStatus {
+  PENDING
+  ADJUSTED
+}
+
+enum FundTxnType {
+  RECEIVED // cash taken from Accounts
+  RETURNED // leftover cash given back to Accounts
+}
+
+model ExpenseCategory {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  expenses    Expense[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Expense {
+  id               String           @id @default(cuid())
+  categoryId       String
+  category         ExpenseCategory  @relation(fields: [categoryId], references: [id])
+  expenseDate      DateTime         // date-only (org timezone)
+  expenseMonth     String           // "YYYY-MM", derived from expenseDate
+  amount           Decimal          @db.Decimal(12, 2)
+  paidTo           String?          // shop / vendor / place the money was spent at
+  description      String?
+  billNo           String?          // bill / voucher / memo number
+  status           RecordStatus     @default(ACTIVE)
+  voidReason       String?
+  voidedAt         DateTime?
+  voidedByUserId   String?
+  adjustmentStatus AdjustmentStatus @default(PENDING)
+  adjustedAt       DateTime?        // date Accounts adjusted it
+  adjustmentRef    String?          // Accounts voucher / reference number
+  adjustedByUserId String?
+  recordedByUserId String
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([expenseMonth])
+  @@index([expenseDate])
+  @@index([categoryId])
+  @@index([status, adjustmentStatus])
+}
+
+model FundTransaction {
+  id               String       @id @default(cuid())
+  type             FundTxnType
+  txnDate          DateTime     // date-only (org timezone)
+  amount           Decimal      @db.Decimal(12, 2)
+  voucherNo        String?
+  counterparty     String?      // who gave / received it on the Accounts side
+  remarks          String?
+  status           RecordStatus @default(ACTIVE)
+  voidReason       String?
+  voidedAt         DateTime?
+  voidedByUserId   String?
+  recordedByUserId String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([txnDate])
+  @@index([type, status])
+}
+
+// ----------------------------------------------------------------------------
+// MEAL PROGRAMMES, CATERING ORDERS, EXTRAS AND MENUS
+//
+// A meal type is configured (Settings) with three independent choices:
+//   supplyMode      CATERER | HR_PURCHASE
+//   employeeBilling CHARGED | FREE
+//   trackingMode    PER_EMPLOYEE | HEADCOUNT
+// e.g. lunch  = CATERER + CHARGED + PER_EMPLOYEE  (half subsidised)
+//      nasta  = HR_PURCHASE + FREE + HEADCOUNT    (bought in bulk, recorded as expenses)
+// ----------------------------------------------------------------------------
+
+enum SupplyMode {
+  CATERER
+  HR_PURCHASE
+}
+
+enum EmployeeBilling {
+  CHARGED
+  FREE
+}
+
+enum TrackingMode {
+  PER_EMPLOYEE
+  HEADCOUNT
+}
+
+enum CateringOrderStatus {
+  SENT       // HR has sent the quantity to the caterer
+  CONFIRMED  // the caterer has confirmed it
+  DELIVERED  // the caterer reports it delivered
+  CANCELLED
+}
+
+// One order per meal type per date. Quantity only — never any employee information. 
+model CateringOrder {
+  id                String              @id @default(cuid())
+  mealTypeId        String
+  mealType          MealType            @relation(fields: [mealTypeId], references: [id])
+  date              DateTime            // date-only (org timezone)
+  employeeQty       Int                 // employees taking the meal (or the HR-entered headcount) when it was sent
+  extraQty          Int                 @default(0) // guests / recruitment etc. when it was sent
+  totalQty          Int                 // employeeQty + extraQty — what the caterer must deliver
+  previousQty       Int?                // total before the latest revision (so the caterer can see what changed)
+  revision          Int                 @default(0)
+  status            CateringOrderStatus @default(SENT)
+  sentAt            DateTime            @default(now())
+  sentByUserId      String
+  confirmedAt       DateTime?
+  confirmedByUserId String?
+  deliveredQty      Int?
+  deliveredAt       DateTime?
+  deliveredByUserId String?
+  vendorRemarks     String?
+  cancelReason      String?
+  cancelledAt       DateTime?
+  cancelledByUserId String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@unique([mealTypeId, date])
+  @@index([date])
+  @@index([status])
+}
+
+enum ExtraPurpose {
+  GUEST
+  RECRUITMENT
+  MEETING
+  OTHER
+}
+
+// Meals added on top of the employee count (guests, interviews, meetings). Not charged to any employee. 
+model MealExtra {
+  id               String       @id @default(cuid())
+  mealTypeId       String
+  mealType         MealType     @relation(fields: [mealTypeId], references: [id])
+  date             DateTime     // date-only (org timezone)
+  quantity         Int
+  purpose          ExtraPurpose @default(GUEST)
+  note             String?
+  status           RecordStatus @default(ACTIVE)
+  voidReason       String?
+  voidedAt         DateTime?
+  voidedByUserId   String?
+  recordedByUserId String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([date])
+  @@index([mealTypeId, date])
+}
+
+enum MenuStatus {
+  DRAFT      // visible to HR and the caterer only
+  PUBLISHED  // HR has chosen to show it to employees
+}
+
+// What is being served on a given day. The caterer proposes, HR approves and decides whether employees see it. 
+model DailyMenu {
+  id                String     @id @default(cuid())
+  mealTypeId        String
+  mealType          MealType   @relation(fields: [mealTypeId], references: [id])
+  date              DateTime   // date-only (org timezone)
+  items             String
+  status            MenuStatus @default(DRAFT)
+  editedBy          String     @default("HR") // "HR" or "CATERER" — who last changed the text
+  updatedByUserId   String
+  publishedAt       DateTime?
+  publishedByUserId String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@unique([mealTypeId, date])
+  @@index([date])
 }

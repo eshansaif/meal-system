@@ -103,6 +103,59 @@ carry all the financial correctness.
 - [ ] As HR, confirm `/admin/settings` and `/admin/audit` are NOT in the
       sidebar and redirect away if visited directly by URL
 
+## Phone app, calendar and mobile layout
+- [ ] On Android Chrome open the live URL: the **Install Smile Meals** banner appears; tap Install — an icon with the company logo is added and the app opens full-screen (no browser bar)
+- [ ] iPhone Safari: the banner shows the Share → Add to Home Screen steps; after adding, the app opens full-screen
+- [ ] After installing, the banner no longer appears; "Not now" hides it for a week
+- [ ] Switch the phone to airplane mode and open the installed app: the friendly **You are offline** page appears (and no old meal or payment data is shown)
+- [ ] Chrome DevTools → Lighthouse → "Progressive Web App" (or Application → Manifest): no installability errors; Application → Service Workers shows `sw.js` active
+- [ ] Employee: **Calendar** tab shows the month; holidays and off days are coloured; a day you were served is green; tapping a day shows the details and menu; Take / Cancel works on an unlocked day and the grid updates; locked days show the locked note
+- [ ] Calendar / List switch shows the same month as a list; month arrows work; **Today** returns to the current month
+- [ ] Phone width (360–430px): top bar shows the page title, bottom bar shows Today / Calendar / My Meals + More (HR: Home / Roster / Payments / Catering + More); the page is never hidden behind the bottom bar
+- [ ] Open any dialog (add payment, add expense, confirm) on a phone — it slides up as a bottom sheet; tables (payments, employees, settlement…) appear as labelled cards, with no sideways scrolling
+- [ ] Every page shows a skeleton immediately when navigating (throttle the network in DevTools to see it); no page is blank while loading
+- [ ] Desktop: layout, sidebar and tables look exactly as before
+
+## Meal programmes, catering and menus
+- [ ] Settings: each meal shows its three choices; press **Free, bought in bulk** on Nasta — the sentence at the top of the card updates; Lunch still reads "Ordered from the caterer · employees respond · employee pays ৳X"
+- [ ] Set a company cost on a price period — the history table shows "Company carries" (amount and %); a Free meal hides the employee-price field
+- [ ] A **Free** meal marked Served creates no charge and does not appear in Settlement / the employee Monthly report; a Paid meal still charges as before
+- [ ] Users & Access: add a Catering login, log in as it — you land on Orders & Delivery and see **no** employees, payments, prices or reports (try `/admin/dashboard` — it redirects away)
+- [ ] Reset a password from Users & Access — the old password stops working, the new one works; deactivating yourself or the last Super Admin is refused
+- [ ] Catering & Menu: pick a day — "Employees taking" matches the Daily Roster; add Extra meals (guest 3) — Total to order = employees + 3
+- [ ] **Send to caterer** — the vendor portal shows the quantity; add 2 more extras — the planner warns "quantity changed", re-send, the vendor sees "revised from X" and must confirm again
+- [ ] Vendor: Confirm, then **Mark delivered** with a smaller quantity — it is flagged short; HR sees ordered / delivered / served side by side; a delivered order cannot be re-sent or cancelled
+- [ ] Menu: the vendor saves a menu — employees do **not** see it; HR presses **Save & show to employees** — it appears on the employee's Today card and monthly plan; the vendor can no longer edit it; **Hide** removes it from employees
+- [ ] Employee view: Free meals show "Free for employees", paid meals "You pay ৳X"; with two enabled meals the dashboard shows one card per meal
+- [ ] Meal Costs & Subsidy: employee revenue, company cost (orders × company rate, or the linked expense head) and subsidy add up; a meal without a cost shows the hint instead of a wrong zero
+- [ ] Catering statement (Excel / PDF) is available to HR and to the vendor and shows quantities only
+
+## Report downloads (Excel + PDF)
+- [ ] Download the **Monthly** report as Excel: no column text touches the next column, numbers are right-aligned with 2 decimals, the header row stays visible while scrolling, filter arrows work, the Total row is highlighted
+- [ ] In Excel click a money cell — it is a real number (SUM / sort work), and a date cell is a real date
+- [ ] Download the **Monthly** report as PDF: landscape, summary boxes on top, all 14 columns aligned, numbers right-aligned, status words coloured, header repeats on page 2, "Page x of y" and the credit lines on every page
+- [ ] **Daily** report (Excel + PDF): totals plus the employee roster with Response / Serving / Charge, and the roster totals match the summary
+- [ ] **Employee statement** and **Department** reports: boxes and tables line up, totals correct
+- [ ] **Expenses** report: head-wise table, expense list (long descriptions wrap), funds list; totals match the screen
+- [ ] No Taka symbol anywhere in a PDF; money headings say "(Tk)"; the logo shows at the top
+
+## HR Expenses & Funds
+- [ ] As HR, open **Expenses & Funds** — an employee login must not see it in the sidebar and `/admin/expenses` must redirect them away
+- [ ] On the Categories tab press **Load suggested heads**; press it again — no duplicates are created
+- [ ] Add a head named like an existing one in different letter case — rejected as a duplicate
+- [ ] Funds tab: record **Took cash from Accounts** ৳20,000 — *Taken from Accounts* and *Cash in Hand* both show ৳20,000 immediately (summary cards refresh without a reload)
+- [ ] Record an expense ৳1,000 under a head — *Total Spent* ৳1,000, *Pending Adjustment* ৳1,000, *Cash in Hand* ৳19,000, and the head-wise table lists that head
+- [ ] Try an expense dated tomorrow — rejected ("cannot be in the future"); try ৳10.555 — rejected (2 decimals max)
+- [ ] Edit the pending expense (amount, place, bill no) — saved; the head-wise table and cards update
+- [ ] Select two pending expenses → **Mark as Adjusted** with a voucher ref — both show *Adjusted* with the ref and date; *Adjusted* + *Pending* always equals *Total Spent*
+- [ ] An adjusted expense has no Edit / Void button; **Revert** needs a reason and sends it back to Pending (ref cleared)
+- [ ] Void a pending expense with a reason — it disappears from totals, still visible under Record status = Voided with the reason
+- [ ] Funds tab: try to **return** more than Cash in Hand — rejected; return a valid amount — *Returned* and *Cash in Hand* update
+- [ ] Spend more than was received — *Cash in Hand* turns red and the "Accounts owes you" notice appears
+- [ ] Month picker: switching month changes the month strip and head-wise table but not the all-time cards; **All months** shows every entry
+- [ ] Export Excel and PDF for a month with a head filter — the expense list respects the filter, the logo and footer credit are present, and the totals match the screen
+- [ ] Super Admin Audit Log shows EXPENSE_CREATE / UPDATE / VOID / ADJUST / UNADJUST, FUND_RECEIVED / RETURNED / VOID, EXPENSE_CATEGORY_* with the reasons
+
 ## Edge Cases (spec §53)
 - [ ] Employee with zero meal history this month — dashboard/bill should
       show zeros, not crash

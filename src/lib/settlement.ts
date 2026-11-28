@@ -129,8 +129,6 @@ export async function getLifetimeFinancials(employeeId: string) {
   };
 }
 
-
-
 /**
  * Bulk version of getLifetimeFinancials's "current outstanding" figure, for
  * every employee that has at least one settlement row — one query instead

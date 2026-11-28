@@ -20,11 +20,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2">
+      <div className="fixed inset-x-3 bottom-[5.5rem] md:inset-x-auto md:bottom-4 md:right-4 z-[100] flex flex-col gap-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`rounded-lg px-4 py-3 text-sm shadow-popover text-white ${t.kind === "success" ? "bg-ink-900" : "bg-red-600"}`}
+            className={`rounded-xl px-4 py-3 text-sm shadow-popover text-white animate-sheet-up pointer-events-auto ${t.kind === "success" ? "bg-ink-900" : "bg-red-600"}`}
           >
             {t.text}
           </div>

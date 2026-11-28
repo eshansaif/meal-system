@@ -34,6 +34,10 @@ export const POST = withRoute(async (req: Request) => {
     throw new ApiError("This meal type is not currently active", "MEAL_TYPE_DISABLED", 400);
   }
 
+  if (mealType.trackingMode !== "PER_EMPLOYEE") {
+    throw new ApiError("This meal does not take individual employee responses", "NOT_TRACKED_PER_EMPLOYEE", 400);
+  }
+
   const [y, m] = month.split("-").map(Number);
   const monthStart = new Date(Date.UTC(y, m - 1, 1));
   const monthEnd = new Date(Date.UTC(y, m, 0)); // last day of month

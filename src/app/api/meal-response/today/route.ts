@@ -22,6 +22,10 @@ export const GET = withRoute(async (req: Request) => {
 
   const locked = isPastCutoff(today, mealType.cutoffTime) || holiday?.type === "HOLIDAY";
 
+  // Only a menu HR has PUBLISHED is shown to employees.
+  const menu = await prisma.dailyMenu.findUnique({ where: { mealTypeId_date: { mealTypeId, date: today } } });
+  const publishedMenu = menu && menu.status === "PUBLISHED" ? (menu.items as string) : null;
+
   return ok({
     date: today,
     status: response?.status ?? "NO_RESPONSE",
@@ -29,6 +33,7 @@ export const GET = withRoute(async (req: Request) => {
     respondedAt: response?.respondedAt ?? null,
     cutoffTime: mealType.cutoffTime,
     isHoliday: holiday?.type === "HOLIDAY",
-    holidayLabel: holiday?.type === "HOLIDAY" ? holiday.label : null
+    holidayLabel: holiday?.type === "HOLIDAY" ? holiday.label : null,
+    menu: publishedMenu
   });
 });

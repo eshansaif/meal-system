@@ -38,6 +38,8 @@ export async function getApplicablePrice(mealTypeId: string, date: Date) {
 export async function setMealPrice(params: {
   mealTypeId: string;
   unitPrice: number;
+  /** What the company pays the caterer per meal (optional). */
+  unitCost?: number | null;
   effectiveFrom: Date;
   userId: string;
 }) {
@@ -74,6 +76,7 @@ export async function setMealPrice(params: {
       data: {
         mealTypeId: params.mealTypeId,
         unitPrice: new Prisma.Decimal(params.unitPrice),
+        unitCost: params.unitCost === undefined || params.unitCost === null ? null : new Prisma.Decimal(params.unitCost),
         effectiveFrom,
         effectiveTo: null,
         isActive: true,

@@ -35,7 +35,7 @@ export const POST = withRoute(async (req: Request) => {
     {
       role: user.role,
       email: user.email,
-      name: user.employee?.name ?? user.email,
+      name: user.employee?.name ?? user.name ?? user.email,
       employeeId: user.employee?.id ?? null
     },
     "Logged in successfully"

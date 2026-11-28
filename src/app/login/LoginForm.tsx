@@ -52,7 +52,7 @@ export default function LoginForm() {
         </form>
         <div className="mt-6 text-center text-[11px] leading-snug text-white/40">
           <div>Developed by the IT Department, Smile Food Products Limited</div>
-          {/* <div>Designed &amp; Developed by Md. Shanjeed Saif, Officer &ndash; IT</div> */}
+          <div>Designed &amp; Developed by Md. Shanjeed Saif, Officer &ndash; IT</div>
         </div>
       </div>
     </div>

@@ -16,6 +16,7 @@ function todayStr() {
 export default function DailyRosterClient({ session }: { session: ServerSession }) {
   const toast = useToast();
   const [mealTypeId, setMealTypeId] = useState<string>("");
+  const [mealTypes, setMealTypes] = useState<any[]>([]);
   const [date, setDate] = useState(todayStr());
   const [search, setSearch] = useState("");
   const [responseFilter, setResponseFilter] = useState("");
@@ -27,8 +28,11 @@ export default function DailyRosterClient({ session }: { session: ServerSession 
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiGet("/api/meal-types").then((r) => {
-      if (r.success && r.data?.length) setMealTypeId((prev) => prev || r.data.find((m: any) => m.code === "LUNCH")?.id || r.data[0].id);
+    // Only meals where employees respond individually have a roster.
+    apiGet("/api/meal-types?onlyEnabled=true").then((r) => {
+      const tracked = r.success ? r.data.filter((m: any) => m.trackingMode === "PER_EMPLOYEE") : [];
+      setMealTypes(tracked);
+      if (tracked.length > 0) setMealTypeId((prev) => prev || (tracked.find((m: any) => m.code === "LUNCH") || tracked[0]).id);
     });
   }, []);
 
@@ -92,6 +96,14 @@ export default function DailyRosterClient({ session }: { session: ServerSession 
           <label className="label">Date</label>
           <input type="date" className="input" value={date} onChange={(e) => { setDate(e.target.value); setPage(1); }} />
         </div>
+        {mealTypes.length > 1 && (
+          <div>
+            <label className="label">Meal</label>
+            <select className="input" value={mealTypeId} onChange={(e) => { setMealTypeId(e.target.value); setPage(1); }}>
+              {mealTypes.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </div>
+        )}
         <div className="w-full sm:w-56">
           <label className="label">Search (ID / Name / Email)</label>
           <input className="input" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search employee…" />

@@ -43,6 +43,10 @@ export const POST = withRoute(async (req: Request) => {
     throw new ApiError("This meal type is not currently active", "MEAL_TYPE_DISABLED", 400);
   }
 
+  if (mealType.trackingMode !== "PER_EMPLOYEE") {
+    throw new ApiError("This meal does not take individual employee responses", "NOT_TRACKED_PER_EMPLOYEE", 400);
+  }
+
   const workingDay = await isWorkingDay(date);
   if (!workingDay) {
     throw new ApiError("This date is a holiday or non-working day — no meal response is needed", "NON_WORKING_DAY", 400);

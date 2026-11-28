@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { ok, withRoute, requireRole } from "@/lib/api";
+import { ok, withRoute, requireRole, ApiError } from "@/lib/api";
 import { mealPriceSchema } from "@/lib/validation";
 import { setMealPrice } from "@/lib/pricing";
 import { writeAudit } from "@/lib/audit";
@@ -18,9 +18,24 @@ export const POST = withRoute(async (req: Request, { params }: { params: { id: s
   const raw = await req.json();
   const body = mealPriceSchema.parse({ ...raw, mealTypeId: params.id });
 
+  const mealType = await prisma.mealType.findUnique({ where: { id: params.id } });
+  if (!mealType) throw new ApiError("Meal type not found", "NOT_FOUND", 404);
+
+  // A FREE (fully subsidised) meal charges employees nothing; only the company cost per meal matters.
+  let unitPrice: number = body.unitPrice;
+  if (mealType.employeeBilling === "FREE") unitPrice = 0;
+  else if (unitPrice <= 0) {
+    throw new ApiError(
+      "The employee price must be greater than zero. For a meal that is free for employees, set Employee billing to Free instead.",
+      "INVALID_PRICE",
+      422
+    );
+  }
+
   const created = await setMealPrice({
     mealTypeId: params.id,
-    unitPrice: body.unitPrice,
+    unitPrice,
+    unitCost: body.unitCost ?? null,
     effectiveFrom: body.effectiveFrom,
     userId: user.id
   });

@@ -8,14 +8,38 @@ import { StatGridSkeleton } from "@/components/Skeleton";
 
 export default function HrDashboard({ session }: { session: ServerSession }) {
   const [data, setData] = useState<any>(null);
+  const [mealTypes, setMealTypes] = useState<any[]>([]);
+  const [mealTypeId, setMealTypeId] = useState("");
 
   useEffect(() => {
-    apiGet("/api/dashboard/hr").then((r) => r.success && setData(r.data));
+    apiGet("/api/meal-types?onlyEnabled=true").then((r) => {
+      const tracked = r.success ? r.data.filter((m: any) => m.trackingMode === "PER_EMPLOYEE") : [];
+      setMealTypes(tracked);
+      setMealTypeId((prev) => prev || (tracked.find((m: any) => m.code === "LUNCH") || tracked[0] || { id: "" }).id);
+    });
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    apiGet(`/api/dashboard/hr${mealTypeId ? `?mealTypeId=${mealTypeId}` : ""}`).then((r) => {
+      if (!cancelled && r.success) setData(r.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mealTypeId]);
 
   return (
     <Shell role={session.role} name={session.name}>
-      <h1 className="text-xl font-semibold text-ink-900 mb-1">Daily HR Dashboard</h1>
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-1">
+        <h1 className="text-xl font-semibold text-ink-900">Daily HR Dashboard</h1>
+        {mealTypes.length > 1 && (
+          <select className="input w-auto" value={mealTypeId} onChange={(e) => setMealTypeId(e.target.value)} aria-label="Meal">
+            {mealTypes.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        )}
+      </div>
       <p className="text-sm text-ink-500 mb-6">{data ? new Date(data.date).toDateString() : "\u00A0"} · {data?.mealType?.name}</p>
 
       {!data ? (
@@ -25,7 +49,7 @@ export default function HrDashboard({ session }: { session: ServerSession }) {
         </>
       ) : (
         <>
-          <SectionTitle>Today’s Lunch — Operational</SectionTitle>
+          <SectionTitle>Today’s {data.mealType ? data.mealType.name : "Meal"} — Operational</SectionTitle>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             <Stat label="Active Employees" value={data.operational.totalActiveEmployees} />
             <Stat label="Taking Lunch" value={data.operational.taking} accent="text-emerald-600" />

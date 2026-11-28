@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { ok, withRoute, requireRole, ApiError } from "@/lib/api";
 import { normalizeDate, isPastCutoff } from "@/lib/dates";
 import { isWorkingDay } from "@/lib/orgSettings";
+import { getPublishedMenus } from "@/lib/catering";
 
 /**
  * GET /api/meal-response/range?mealTypeId=&from=&to= — per-day status for
@@ -29,6 +30,7 @@ export const GET = withRoute(async (req: Request) => {
     where: { employeeId: user.employee.id, mealTypeId, date: { gte: fromDate, lte: toDate } }
   });
   const byDate = new Map(responses.map((r) => [r.date.toISOString().slice(0, 10), r]));
+  const menus = await getPublishedMenus(mealTypeId, fromDate, toDate);
 
   const days = [];
   for (let d = new Date(fromDate); d.getTime() <= toDate.getTime(); d.setUTCDate(d.getUTCDate() + 1)) {
@@ -41,6 +43,7 @@ export const GET = withRoute(async (req: Request) => {
       isWorkingDay: working,
       status: working ? response?.status ?? "NO_RESPONSE" : "NO_RESPONSE",
       isMonthlyDefault: response?.isMonthlyDefault ?? false,
+      menu: working ? menus.get(key) ?? null : null,
       isLocked: working ? isPastCutoff(date, mealType.cutoffTime) || !!response?.isLocked : true
     });
   }

@@ -34,6 +34,49 @@ single organization's HR/Admin team and its employees.
 
 ## 2. Changelog
 
+**v1.9** — Installable phone app, Meal Calendar, mobile app-style layout, faster loading:
+- **Install as an app (PWA).** The site now has a web-app manifest, the company logo as its icon, a small service worker and an offline page. On Android Chrome an **"Install Smile Meals"** banner appears when someone opens the URL (tap Install → logo on the home screen, opens full-screen); on iPhone / iPad Safari the banner shows the *Share → Add to Home Screen* steps. It is hidden once installed and re-offered a week after "Not now". Requires HTTPS (Vercel provides it). The service worker caches only static build files (JS, CSS, fonts, icons, logo) so repeat visits are quick; it **never caches API responses or pages** (private meal / payment data, shared phones) — offline it shows a friendly "You are offline" page. Bump `VERSION` in `public/sw.js` to force every phone to refresh the cached files.
+- **Meal Calendar for employees** (`/my-calendar`, also "📅 Calendar view" on the Today page). A month grid showing, per day, the employee's answer (Yes / No), what was Served / Not served, Holidays and Off days, a 🍴 marker when HR has published a menu, month navigation, a Calendar / List switch, month totals, and a day sheet with answer, serving, charge (or Free), menu and **Take / Cancel** while the day is not locked. Backed by one query-efficient endpoint, `GET /api/meal-response/calendar?month=`. All existing screens are unchanged.
+- **Mobile app feel.** On phones the layout is now an app: a top app bar (logo + page title + profile), a **bottom tab bar** (Employees: Today / Calendar / My Meals; HR: Home / Roster / Payments / Catering; plus **More** for everything else), safe-area support for notched phones, 44px tap targets, 16px inputs (no iOS zoom), **every dialog becomes a bottom sheet**, toasts sit above the tab bar, and **every data table becomes a stack of labelled cards** (a tiny `ResponsiveTables` component copies each column heading onto its cells, so no table needed hand-editing and nothing scrolls sideways). Desktop layout is unchanged.
+- **Faster, never blank.** Instant skeleton screens for every page (`loading.tsx`) while the server prepares it — previously a page could stay blank until the data arrived; the Inter font is now self-hosted via `next/font` (no render-blocking Google Fonts request); compression on; long-lived caching headers for icons; the service worker's static cache. Pages that load data in the browser already had skeletons — a full audit found no page without one.
+- No database change and **no new packages**: copy the files, deploy. For the app to be installable the site must be served over HTTPS (Vercel is) and the icons in `public/icons` must be reachable.
+
+**v1.8** — Catering vendor, extra meals, menus and configurable meal programmes:
+- **Meal programmes (Settings → Meal types).** Every meal is configured with three independent choices, so the system fits how *your* company runs each meal:
+  - *Who supplies it* — **Ordered from the caterer**, or **Bought by HR** in bulk (cost is recorded under Expenses & Funds);
+  - *Do employees pay* — **Employee pays the unit price** (e.g. half-subsidised lunch), or **Free** (fully subsidised — nobody is charged, nothing enters settlement);
+  - *How it is tracked* — **Each employee responds** (HR marks who was served), or **Headcount only**.
+  Four one-click presets cover the usual cases (paid meal; free meal from the caterer; free bulk-bought nasta; free per-employee). **Nasta** is now a meal type of its own (off by default). Today: Lunch = caterer + employee pays + per employee (half-subsidised); Nasta = HR purchase + free + headcount.
+- **Employee price vs company cost.** Each price period holds what the employee pays *and* (optionally) what the company pays the caterer per meal, so the half-subsidy is explicit (e.g. employee ৳55, company ৳110, company carries ৳55 = 50%). Free meals need no employee price. Meals already served keep their day's price.
+- **Catering vendor portal** (`/catering/orders`, role CATERING). The caterer sees **quantities only** — never an employee name, payment or price: today's quantity, upcoming orders, confirm, mark delivered (actual quantity + remarks), recent deliveries with the difference, a monthly order-vs-delivery statement (Excel / PDF), and the menu they propose.
+- **HR Catering & Menu page** (`/admin/catering`). For any day: employees taking (live), **extra meals**, the total to order, **Send to caterer**, re-send when the quantity changes (the caterer sees "revised from X" and must confirm again), cancel with a reason, and ordered / delivered / served side by side. A "next 10 days" forecast table shows planned quantities, order status and menu per day.
+- **Extra meals** — guests, recruitment interviews, meetings, other: added by HR with a quantity, purpose and note. They are added to the order total and are **never charged to any employee** (separate from an employee getting an Extra serving).
+- **Menus.** The caterer proposes a menu (draft); HR can edit it, and **only HR decides whether employees see it** (Save & show to employees / Save as draft / Hide). Once HR publishes, the caterer can no longer change it. Employees see a published menu on Today's card and against each day of their monthly plan.
+- **Meal Costs & Subsidy** (`/admin/meal-costs`). Per meal and month: employee meals and what they paid, extra meals by purpose, company cost (caterer orders × the company rate that day, or the linked expense head for bulk purchases) and the subsidy the company carries.
+- **Users & Access** (`/admin/users`, Super Admin). Create HR / Catering / Super Admin logins, deactivate / reactivate them (never yourself or the last Super Admin) and **reset any forgotten password** — this closes the earlier "no forgot-password" and "no way to create admin accounts" gaps.
+- **Employee dashboard** shows one card per enabled meal that takes responses (with "You pay ৳X" / "Free"); the HR roster, dashboard and daily report have a meal selector. The employee Monthly / Department reports count **billed** meals only, so a free meal never distorts them.
+- **Database changes (additive):** `SNACKS` added to `MealTypeCode`; new fields on `MealType` (`supplyMode`, `employeeBilling`, `trackingMode`, `expenseCategoryId`), `MealPriceHistory.unitCost` and `User.name`; new tables `CateringOrder`, `MealExtra`, `DailyMenu`. Existing rows keep today's behaviour (defaults = caterer + employee pays + per employee). See "Upgrading an existing install".
+
+**v1.7**:
+- **Excel and PDF reports redesigned** (daily, monthly, department, employee statement, HR expenses & funds):
+  - **Excel** — column widths are now worked out from the real content (header + every value) plus padding, so columns no longer touch each other. Every cell is bordered, vertically centred and indented; numbers are right-aligned real numbers (`1,234.00`, still sortable / summable), dates are real dates, status words are colour-coded (Paid green, Unpaid red…). The header row is frozen, filterable and repeats on every printed page; sheets print on A4 (landscape for wide tables, fit to one page wide) with the credit line and page numbers in the footer. Totals rows are highlighted.
+  - **PDF** — rebuilt on a small layout engine (`src/lib/export/pdfLayout.ts`): summaries are bordered stat boxes (label on top, big value below) instead of loose text; table columns are sized from the content, numbers are right-aligned, status words coloured, long text wraps inside its cell, the header repeats on every page, wide reports (monthly, department, expenses) print landscape, every page has the logo header / "Page x of y" / credit footer. Nothing relies on pdfkit's own text flow any more.
+  - **No Taka symbol in PDFs or Excel** — the built-in PDF fonts cannot draw it (it used to break the layout). Amounts are plain numbers and every money heading says "(Tk)". Text the PDF fonts cannot draw (Bengali letters) prints as "?" in the PDF; Excel shows it normally.
+  - The **daily report** now also lists every active employee with their response, serving status and charge (the printable "who is eating" sheet), not just the totals. The monthly PDF now shows all 14 columns of the Excel report.
+- The layout code was verified offline by rendering the real builders with real font metrics (Arial/Helvetica-compatible for PDF, Calibri-compatible for Excel) and checking no cell is clipped.
+
+**v1.6**:
+- **New module: HR Expenses & Funds** (`/admin/expenses`, HR/Admin and Super Admin only). Cost management for the money HR handles day to day, built as a petty-cash / imprest ledger:
+  - **Heads (categories)** — HR creates the buckets costs are booked against (regular snacks / nasta, tea, electricity, internet, stationery, repairs, guest entertainment, anything else). One click loads a suggested list. Heads are deactivated, never deleted, so old expenses keep their head. Works for any item, not just meals.
+  - **Expenses** — date, head, amount, *paid to / place*, bill number, description. Search, filter (head, adjustment status, voided), pagination, edit (while still pending), void with a reason.
+  - **Funds from Accounts** — cash *taken from* Accounts and leftover cash *returned*. A return can never exceed the cash actually in hand.
+  - **Adjustment with Accounts** — select pending expenses and mark them adjusted with the Accounts voucher/reference and date; revert (with a reason) if Accounts rejects a bill. An adjusted expense is locked from editing/voiding until reverted.
+  - **Live position** — Taken, Returned, Spent, **Cash in Hand**, Adjusted, Pending Adjustment (all time), plus the selected month and a head-wise table showing where the money went. A negative Cash in Hand is shown as "Accounts owes you" instead of being hidden.
+  - **Excel / PDF export** of the current month / filters (Summary, Expenses and Funds sheets), with the company logo and footer credit like every other report.
+  - Fully audited (create / edit / void / adjust / revert / fund entries / category changes); nothing is hard-deleted.
+  - **Database change (additive only):** 3 new tables (`ExpenseCategory`, `Expense`, `FundTransaction`) and 3 new enums. See "Upgrading an existing install" under Local Setup.
+- Small fix: the shared confirmation dialog no longer remembers the reason typed in a previous use.
+
 **v1.5**:
 - **Payment form now shows each employee's current due, and auto-fills the Amount.** The employee dropdown on "Record Payment" shows `(Due: ৳X)` — or `(Credit: ৳X)` / `(No due)` — right next to each name, computed from their latest settlement (`getCurrentDueByEmployee()` in `settlement.ts`, exposed via `GET /api/employees?includeDue=true`, opt-in so the plain Employees list page doesn't pay for the extra query). Selecting an employee auto-fills the Amount field with that due amount; HR can still edit it before submitting, e.g. for a partial payment.
 
@@ -123,8 +166,6 @@ than broadly fake:
 **Deferred (architecture supports adding later, not built this round):**
 - SMS/WhatsApp/email notification delivery (the data model has everything
   needed; no delivery integration was wired up)
-- A dedicated Catering vendor UI (the `CATERING` role and read-only roster
-  data model exist; no separate screen was built)
 - CSV/Excel *employee import* UI (single-employee create form exists;
   bulk import endpoint was not built)
 - An automated test suite (section 48's test list is documented as a
@@ -176,6 +217,15 @@ stay on the row forever. Settlement totals exclude voided payments.
 
 ---
 
+**HR expenses & funds (petty cash).** HR takes cash from Accounts, spends it on different heads, later hands the bills to Accounts to be *adjusted* against that advance, and returns what is left:
+```
+Cash in Hand        = Taken from Accounts - Returned to Accounts - Spent
+Spent               = Adjusted (cleared by Accounts) + Pending (bills not yet adjusted)
+```
+Only *active* records count — voided expenses and voided fund entries are excluded from every figure. Month figures group expenses by the month the expense happened in (not the month Accounts adjusted it). Expense and fund dates cannot be in the future. Like payments, nothing is deleted: entries are voided with a reason, and adjusted expenses are locked until the adjustment is reverted (also with a reason).
+
+---
+
 ## 5. Roles & Permission Summary
 
 | Action | Super Admin | HR/Admin | Employee |
@@ -188,8 +238,12 @@ stay on the row forever. Settlement totals exclude voided payments.
 | Submit / modify own meal response (incl. plan-the-month) | — | — | ✅ (per-day, before that day's cutoff) |
 | Mark serving status | ✅ | ✅ | ❌ |
 | Record / void payments | ✅ | ✅ | ❌ |
+| HR expenses & funds (record, adjust with Accounts, export) | ✅ | ✅ | ❌ |
 | View all employees' financials | ✅ | ✅ | ❌ (own only) |
 | View own meals/payments/bill | — | — | ✅ |
+| Catering & Menu (send orders, extra meals, menu) | ✅ | ✅ | ❌ |
+| Meal Costs & Subsidy report | ✅ | ✅ | ❌ |
+| Users & Access (create logins, reset passwords) | ✅ | ❌ | ❌ |
 | Change own password | ✅ | ✅ | ✅ |
 | View audit log | ✅ | ❌ | ❌ |
 | Export reports (Excel/PDF) | ✅ | ✅ | ✅ (own bill only) |
@@ -208,6 +262,12 @@ Employee 1───* Payment
 Employee 1───* Settlement  (one row per employee per "YYYY-MM")
 User 1───* AuditLog
 CalendarException (holidays / special working days, standalone)
+ExpenseCategory 1───* Expense        (HR petty-cash spending, adjusted later with Accounts)
+FundTransaction  (cash RECEIVED from / RETURNED to Accounts, standalone)
+MealType 1───* CateringOrder    (one per meal per date: quantity sent to the caterer, status, delivery)
+MealType 1───* MealExtra        (guest / recruitment / meeting meals, not charged to employees)
+MealType 1───* DailyMenu        (menu text per day: DRAFT or PUBLISHED to employees)
+MealPriceHistory: unitPrice (employee pays) + unitCost (company pays the caterer)
 ```
 
 Full field-level definitions are in [`prisma/schema.prisma`](./prisma/schema.prisma)
@@ -257,6 +317,30 @@ appropriate HTTP status codes (`401`, `403`, `404`, `409`, `422`, `500`).
 | GET | `/api/reports/employee/:id` | Employee bill JSON |
 | GET | `/api/export/excel?report=...` | Excel download (daily/monthly/department/employee-bill) |
 | GET | `/api/export/pdf?report=...` | PDF download (same report types) |
+| GET/POST | `/api/expense-categories` | List / create expense heads (`?includeInactive=true`) |
+| PATCH | `/api/expense-categories/:id` | Rename, describe, activate / deactivate a head |
+| POST | `/api/expense-categories/defaults` | Load the suggested heads (existing names skipped) |
+| GET/POST | `/api/expenses` | List (search / head / month / adjustment / status, paginated, with filtered total) / record an expense |
+| PATCH | `/api/expenses/:id` | Edit an expense (only while active and not adjusted) |
+| POST | `/api/expenses/:id/void` | Void with a required reason (an adjusted expense must be reverted first) |
+| POST | `/api/expenses/adjust` | Mark a batch of pending expenses adjusted by Accounts (voucher ref + date) |
+| POST | `/api/expenses/:id/unadjust` | Revert an adjustment (required reason) |
+| GET/POST | `/api/expense-funds` | List / record cash received from or returned to Accounts |
+| POST | `/api/expense-funds/:id/void` | Void a fund entry (required reason) |
+| GET | `/api/expense-summary?month=` | Fund position, month activity and head-wise breakdown |
+| GET | `/api/export/excel?report=expenses&month=&categoryId=&adjustment=` (and `/pdf`) | Expenses & funds report (empty `month=` = all time) |
+| GET | `/api/catering/plan?mealTypeId=&date=` | HR planner for one day (live count, extras, order, menu) |
+| GET | `/api/catering/upcoming?mealTypeId=&from=&days=` | Forecast table for the next days |
+| POST | `/api/catering/orders` | Send / re-send the quantity to the caterer (computed server-side) |
+| POST | `/api/catering/orders/:id/cancel` | Cancel an order (reason) |
+| POST | `/api/catering/orders/:id/confirm` | Caterer confirms (CATERING only) |
+| POST | `/api/catering/orders/:id/deliver` | Mark delivered with the actual quantity (caterer; HR on their behalf) |
+| GET | `/api/catering/vendor-orders?from=&to=` | Orders as the caterer sees them — quantities only |
+| POST | `/api/catering/extras` · `/api/catering/extras/:id/void` | Add / remove guest-recruitment-meeting meals |
+| GET/PUT | `/api/catering/menu` | Menus; the caterer saves drafts, HR also publishes / hides |
+| GET | `/api/meal-costs?month=` | Employee revenue vs company cost vs subsidy |
+| GET/POST | `/api/users` · PATCH `/api/users/:id` · POST `/api/users/:id/reset-password` | Logins, activate / deactivate, password reset (Super Admin) |
+| GET | `/api/export/excel?report=catering&month=&mealTypeId=` (and `/pdf`) | Order-vs-delivery statement (HR and caterer) |
 | GET | `/api/audit` | Audit log (Super Admin only) |
 | GET | `/api/dashboard/hr` \| `/api/dashboard/employee` | Dashboard summaries |
 
@@ -302,6 +386,37 @@ Open http://localhost:3000 — you'll land on `/login`.
 | Employee | any seeded email, e.g. `rahim.islam0@company.com` | `Employee@123` |
 
 > Change every demo password before using this anywhere near real data.
+
+### Upgrading an existing install (catering, menus and meal programmes — v1.8)
+
+All changes are additive and existing meals, payments and settlements are untouched (existing meal types keep behaving as today). Copy the new/changed files over your project (**keep your own `prisma/migrations` folder**), then run the same commands as below:
+
+```bash
+npx prisma generate
+npx prisma migrate dev --name catering_and_meal_programs    # local; commit the generated folder
+npx prisma migrate deploy                                   # production, once   (or: npx prisma db push)
+```
+
+Then: Settings → check each meal's three choices (Lunch is already caterer + employee pays + per employee) → optionally enter the company cost per meal → Users & Access → add the catering vendor's login → Catering & Menu. Opening Settings creates the **Nasta** meal type if your database does not have it yet.
+
+### Upgrading an existing install (adding the HR Expenses & Funds module)
+
+The module only **adds** 3 tables and 3 enums — nothing existing is changed or dropped, so your meals, payments and settlements are untouched. **Copy the new/changed files over your project (do not replace your `prisma/migrations` folder)**, then:
+
+```bash
+npm install                      # nothing new is required, but harmless
+npx prisma generate              # regenerate the client with the new models
+
+# A) If you manage the database with migrations (recommended):
+npx prisma migrate dev --name add_expense_module     # local database
+git add prisma/migrations && git commit -m "Add expense module migration"
+npx prisma migrate deploy                            # production database (run once, with the production DATABASE_URL)
+
+# B) If you originally set the database up with `prisma db push`:
+npx prisma db push                                   # additive only — safe
+```
+
+Then open **Expenses & Funds** in the sidebar and press **Load suggested heads** on the Categories tab (a fresh `npm run seed` also loads the heads plus a small September demo).
 
 ---
 
@@ -372,8 +487,16 @@ src/
     settlement.ts         — the monthly settlement accounting engine
     reports.ts            — shared report-data functions (used by UI + export)
     validation.ts         — all zod input schemas
-    export/excel.ts, pdf.ts — report file builders
+    export/excel.ts, pdf.ts — what goes on each report
+    export/excelLayout.ts  — Excel look & feel (widths, borders, number formats, freeze, print)
+    export/pdfLayout.ts    — PDF layout engine (stat boxes, auto-width tables, pagination)
     brand.ts               — company name, logo (base64), footer credit — edit here to rebrand
+    employeeCalendar.ts   — one employee's month as a calendar (answers, served, holidays, menus)
+    catering.ts            — catering orders, extra meals, menus
+    mealPrograms.ts        — meal-type defaults (Lunch, Nasta, ...)
+    mealCosts.ts           — meal cost & subsidy report
+    expenses.ts            — HR expenses & funds: cash-in-hand / adjusted / pending math, report data
+    expenseDefaults.ts     — suggested expense heads (used by the one-click loader and the seed)
   components/            — Shell, SearchableSelect, DataTable bits, etc.
   app/
     login/, dashboard/, my-meals/        — employee-facing pages

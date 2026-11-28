@@ -22,6 +22,6 @@ export function getLogoBuffer(): Buffer {
 }
 
 export const FOOTER_CREDIT_LINES = [
-  // `Developed by the IT Department, ${COMPANY_NAME}`,
+  `Developed by the IT Department, ${COMPANY_NAME}`,
   "Designed & Developed by Md. Shanjeed Saif, Officer \u2013 IT"
 ];

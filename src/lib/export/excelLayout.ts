@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { getLogoBuffer, COMPANY_NAME, FOOTER_CREDIT_LINES } from "@/lib/brand";
 import { statusTone, fmtDate, fmtMoney, fmtInt } from "./pdfLayout";
+import { Buffer } from "node:buffer";
 
 /**
  * Excel layout helper.
@@ -126,11 +127,20 @@ export class SheetBuilder {
     const ws = this.ws;
     ws.getRow(1).height = 34;
     try {
-      const imageId = this.wb.addImage({ buffer: getLogoBuffer(), extension: "png" });
-      ws.addImage(imageId, { tl: { col: 0.15, row: 0.08 }, ext: { width: 30, height: 30 } });
-    } catch {
-      // The logo is decoration — never let it stop a report from downloading.
-    }
+  const logoBuffer = getLogoBuffer();
+
+  const imageId = this.wb.addImage({
+    buffer: Buffer.from(logoBuffer) as unknown as ExcelJS.Buffer,
+    extension: "png",
+  });
+
+  ws.addImage(imageId, {
+    tl: { col: 0.15, row: 0.08 },
+    ext: { width: 30, height: 30 },
+  });
+} catch {
+  // The logo is decoration — never let it stop a report from downloading.
+}
     if (this.span > 2) ws.mergeCells(1, 2, 1, this.span);
     const company = ws.getCell(1, 2);
     company.value = COMPANY_NAME;

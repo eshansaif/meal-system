@@ -189,3 +189,27 @@ export const userUpdateSchema = z.object({
 export const passwordResetSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters").max(100, "Password is too long")
 });
+
+// ----------------------------------------------------------------------------
+// Meal alarms
+// ----------------------------------------------------------------------------
+
+export const pushSubscribeSchema = z.object({
+  endpoint: z.string().url("Invalid subscription").max(1000),
+  keys: z.object({
+    p256dh: z.string().min(10).max(300),
+    auth: z.string().min(5).max(100)
+  }),
+  userAgent: z.string().max(300).optional()
+});
+
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z.string().url("Invalid subscription").max(1000)
+});
+
+export const reminderPrefsSchema = z.object({
+  enabled: z.boolean().optional(),
+  alarm1Minutes: z.coerce.number().int("Whole minutes only").min(5, "First alarm: at least 5 minutes before").max(180, "First alarm: at most 180 minutes before").optional(),
+  alarm2Minutes: z.coerce.number().int("Whole minutes only").min(2, "Second alarm: at least 2 minutes before").max(120, "Second alarm: at most 120 minutes before").optional(),
+  continuousMinutes: z.coerce.number().int("Whole minutes only").min(0).max(15, "Keep alerting for at most 15 minutes").optional()
+});

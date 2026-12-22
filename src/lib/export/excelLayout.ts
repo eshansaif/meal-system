@@ -126,10 +126,7 @@ export class SheetBuilder {
     const ws = this.ws;
     ws.getRow(1).height = 34;
     try {
-      const imageId = this.wb.addImage({
-        buffer: getLogoBuffer() as unknown as ArrayBuffer,
-        extension: "png"
-      });
+      const imageId = this.wb.addImage({ buffer: getLogoBuffer(), extension: "png" });
       ws.addImage(imageId, { tl: { col: 0.15, row: 0.08 }, ext: { width: 30, height: 30 } });
     } catch {
       // The logo is decoration — never let it stop a report from downloading.

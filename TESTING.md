@@ -103,6 +103,18 @@ carry all the financial correctness.
 - [ ] As HR, confirm `/admin/settings` and `/admin/audit` are NOT in the
       sidebar and redirect away if visited directly by URL
 
+## Meal alarms
+- [ ] Without the keys set, the **Meal Alarms** page says "not set up on the server yet"; after adding `VAPID_*` + `CRON_SECRET` and redeploying it lets you switch alarms on
+- [ ] Android (installed app): *Turn on meal alarms* → allow notifications → **Send me a test alert** — a notification arrives with the logo and two buttons (Yes / No)
+- [ ] `curl -H "Authorization: Bearer <CRON_SECRET>" https://YOUR-DOMAIN/api/cron/reminders` returns JSON; without the header it returns 401
+- [ ] Set the lunch cutoff a few minutes ahead and do **not** answer: alarm 1, then alarm 2, then an alert **every minute** in the last minutes (the same notification re-rings); nothing after the cutoff
+- [ ] Tap **✅ Yes** (or ✖ No) on the notification — "Marked as taking" appears, the answer shows on the Today page, and **no further alarms** arrive
+- [ ] Answering inside the app also stops the alarms; an employee who already answered never gets one
+- [ ] Change the schedule on the Meal Alarms page (first alarm 20, second 5, every minute off) — the preview sentence updates and the alarms follow it
+- [ ] Android Settings → Apps → Smile Meals → Notifications → Sound: pick an alarm tone, press the test alert — it rings with that tone
+- [ ] Turning alarms off on the phone stops them; a phone that uninstalled the app disappears from the registered devices after the next attempt
+- [ ] No alarms on holidays / off days
+
 ## Phone app, calendar and mobile layout
 - [ ] On Android Chrome open the live URL: the **Install Smile Meals** banner appears; tap Install — an icon with the company logo is added and the app opens full-screen (no browser bar)
 - [ ] iPhone Safari: the banner shows the Share → Add to Home Screen steps; after adding, the app opens full-screen

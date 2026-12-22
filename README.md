@@ -34,6 +34,13 @@ single organization's HR/Admin team and its employees.
 
 ## 2. Changelog
 
+**v1.10** — Meal alarms (push notifications before the cutoff) + schema fix:
+- **Fixed:** three `/** … */` comments in `prisma/schema.prisma` made Prisma stop with *P1012 "This line is invalid"*. Prisma only accepts `//` and `///` comments; they are now `///`.
+- **Meal alarms.** An employee who switches alarms on (Account menu → **Meal Alarms**, or the 🔔 banner on the Today page) gets, while they have **not yet answered Yes / No** for a meal: **alarm 1** (default 30 min before the cutoff), **alarm 2** (default 10 min before) and then — if "keep alerting" is on — **an alert every minute for the last 5 minutes**. They stop the moment the employee answers or the cutoff passes. The notification is loud and sticky (vibrates, re-rings on every repeat) and has **✅ Yes / ✖ No buttons, so the employee can answer straight from the notification** without opening the app. Times are the employee's own choice (first alarm 15–60 min, second 3–15 min, every-minute window off / 3 / 5 / 10 min); a "Send me a test alert" button shows exactly how it will look.
+- **Alarm sound.** A web app cannot set a phone's clock alarm; the alert uses the phone's own notification sound for the app, and on Android the employee can pick **any tone, including their alarm ringtone**, under Settings → Apps → Smile Meals → Notifications → Sound (the page shows the steps). On iPhone (iOS 16.4+, app added to the Home Screen) the standard notification sound is used. It will not ring on a switched-off phone or in Do Not Disturb unless the app is allowed to override it.
+- **How it works.** Web Push (VAPID) + a scheduler that calls `GET /api/cron/reminders` **every minute**. A late or missed run sends *one* alert for the situation the employee is in now (never a burst), duplicates are blocked by `ReminderLog`, dead phones are removed automatically, and holidays / non-working days are skipped. New tables `PushSubscription`, `ReminderPreference`, `ReminderLog`; new package **`web-push`**.
+- **One-time server set-up** — see "Meal alarms set-up" below.
+
 **v1.9** — Installable phone app, Meal Calendar, mobile app-style layout, faster loading:
 - **Install as an app (PWA).** The site now has a web-app manifest, the company logo as its icon, a small service worker and an offline page. On Android Chrome an **"Install Smile Meals"** banner appears when someone opens the URL (tap Install → logo on the home screen, opens full-screen); on iPhone / iPad Safari the banner shows the *Share → Add to Home Screen* steps. It is hidden once installed and re-offered a week after "Not now". Requires HTTPS (Vercel provides it). The service worker caches only static build files (JS, CSS, fonts, icons, logo) so repeat visits are quick; it **never caches API responses or pages** (private meal / payment data, shared phones) — offline it shows a friendly "You are offline" page. Bump `VERSION` in `public/sw.js` to force every phone to refresh the cached files.
 - **Meal Calendar for employees** (`/my-calendar`, also "📅 Calendar view" on the Today page). A month grid showing, per day, the employee's answer (Yes / No), what was Served / Not served, Holidays and Off days, a 🍴 marker when HR has published a menu, month navigation, a Calendar / List switch, month totals, and a day sheet with answer, serving, charge (or Free), menu and **Take / Cancel** while the day is not locked. Backed by one query-efficient endpoint, `GET /api/meal-response/calendar?month=`. All existing screens are unchanged.
@@ -341,6 +348,11 @@ appropriate HTTP status codes (`401`, `403`, `404`, `409`, `422`, `500`).
 | GET | `/api/meal-costs?month=` | Employee revenue vs company cost vs subsidy |
 | GET/POST | `/api/users` · PATCH `/api/users/:id` · POST `/api/users/:id/reset-password` | Logins, activate / deactivate, password reset (Super Admin) |
 | GET | `/api/export/excel?report=catering&month=&mealTypeId=` (and `/pdf`) | Order-vs-delivery statement (HR and caterer) |
+| GET | `/api/push/config` | Alarm page data: public key, this employee's settings, device count, cutoffs |
+| POST | `/api/push/subscribe` · `/api/push/unsubscribe` | Register / remove this phone for alarms |
+| PATCH | `/api/push/preferences` | First alarm, second alarm, every-minute window |
+| POST | `/api/push/test` | Send a test alert to the employee's own phones |
+| GET/POST | `/api/cron/reminders` | Called every minute by a scheduler (needs `CRON_SECRET`) |
 | GET | `/api/audit` | Audit log (Super Admin only) |
 | GET | `/api/dashboard/hr` \| `/api/dashboard/employee` | Dashboard summaries |
 
@@ -386,6 +398,25 @@ Open http://localhost:3000 — you'll land on `/login`.
 | Employee | any seeded email, e.g. `rahim.islam0@company.com` | `Employee@123` |
 
 > Change every demo password before using this anywhere near real data.
+
+### Meal alarms set-up (one time)
+
+1. **Install the new package** (it is added to `package.json`): run `pnpm install` (or `npm install`) and **commit the updated lockfile** — Vercel refuses a build whose lockfile does not match `package.json`.
+2. **Create the alarm keys** once and keep them: `npx web-push generate-vapid-keys`. Put them in your environment (`.env` locally, and Vercel → Project → Settings → Environment Variables):
+   ```
+   VAPID_PUBLIC_KEY=...
+   VAPID_PRIVATE_KEY=...
+   VAPID_SUBJECT=mailto:it@yourcompany.com
+   CRON_SECRET=<any long random text>
+   ```
+   Redeploy after adding them. Without the keys the Meal Alarms page says alarms are not set up yet.
+3. **Update the database** (adds the three small tables): `npx prisma db push` (works with Neon without a shadow database), or `npx prisma migrate deploy` if you use migrations.
+4. **Start the every-minute scheduler.** Vercel's free (Hobby) plan can only run cron once a day, so use a free external scheduler such as **cron-job.org**: create a job that calls `https://YOUR-DOMAIN/api/cron/reminders` **every minute** with the request header `Authorization: Bearer <your CRON_SECRET>` (or, if the service cannot set headers, the URL `https://YOUR-DOMAIN/api/cron/reminders?secret=<your CRON_SECRET>`). On Vercel Pro you can use `vercel.json` crons instead (`"* * * * *"`). Check it with a browser or `curl`: the reply shows how many alerts were sent.
+5. Employees open **Meal Alarms**, press *Turn on meal alarms*, allow notifications and press *Send me a test alert*.
+
+Do **not** add a per-minute cron to `vercel.json` on the Hobby plan — Vercel rejects the deployment.
+
+---
 
 ### Upgrading an existing install (catering, menus and meal programmes — v1.8)
 
@@ -491,6 +522,7 @@ src/
     export/excelLayout.ts  — Excel look & feel (widths, borders, number formats, freeze, print)
     export/pdfLayout.ts    — PDF layout engine (stat boxes, auto-width tables, pagination)
     brand.ts               — company name, logo (base64), footer credit — edit here to rebrand
+    reminders.ts           — meal alarms: who gets an alert now, and sending it (Web Push)
     employeeCalendar.ts   — one employee's month as a calendar (answers, served, holidays, menus)
     catering.ts            — catering orders, extra meals, menus
     mealPrograms.ts        — meal-type defaults (Lunch, Nasta, ...)

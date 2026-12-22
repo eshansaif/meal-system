@@ -465,7 +465,7 @@ enum CateringOrderStatus {
   CANCELLED
 }
 
-// One order per meal type per date. Quantity only — never any employee information. 
+/// One order per meal type per date. Quantity only — never any employee information.
 model CateringOrder {
   id                String              @id @default(cuid())
   mealTypeId        String
@@ -503,7 +503,7 @@ enum ExtraPurpose {
   OTHER
 }
 
-// Meals added on top of the employee count (guests, interviews, meetings). Not charged to any employee. 
+/// Meals added on top of the employee count (guests, interviews, meetings). Not charged to any employee.
 model MealExtra {
   id               String       @id @default(cuid())
   mealTypeId       String
@@ -529,7 +529,7 @@ enum MenuStatus {
   PUBLISHED  // HR has chosen to show it to employees
 }
 
-// What is being served on a given day. The caterer proposes, HR approves and decides whether employees see it. 
+/// What is being served on a given day. The caterer proposes, HR approves and decides whether employees see it.
 model DailyMenu {
   id                String     @id @default(cuid())
   mealTypeId        String
@@ -545,5 +545,48 @@ model DailyMenu {
   updatedAt         DateTime   @updatedAt
 
   @@unique([mealTypeId, date])
+  @@index([date])
+}
+
+// ----------------------------------------------------------------------------
+// MEAL ALARMS (push notifications before the cutoff time)
+// ----------------------------------------------------------------------------
+
+/// A phone / browser that agreed to receive meal alarms for an employee (Web Push).
+model PushSubscription {
+  id         String    @id @default(cuid())
+  employeeId String
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([employeeId])
+}
+
+/// How an employee wants to be reminded: two alarms, then an optional "keep alerting every minute" window.
+model ReminderPreference {
+  id                String   @id @default(cuid())
+  employeeId        String   @unique
+  enabled           Boolean  @default(true)
+  alarm1Minutes     Int      @default(30) // first alarm: minutes before the cutoff
+  alarm2Minutes     Int      @default(10) // second alarm: minutes before the cutoff
+  continuousMinutes Int      @default(5)  // alert every minute for this many final minutes (0 = off)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+/// Which alert was already sent (or deliberately skipped) for an employee, meal and day — stops duplicates.
+model ReminderLog {
+  id         String   @id @default(cuid())
+  employeeId String
+  mealTypeId String
+  date       DateTime
+  slot       String // "A1", "A2" or "C<minutes left>"
+  sentAt     DateTime @default(now())
+
+  @@unique([employeeId, mealTypeId, date, slot])
   @@index([date])
 }

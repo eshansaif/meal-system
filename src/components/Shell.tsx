@@ -43,6 +43,7 @@ const EMPLOYEE_NAV: NavItem[] = [
 ];
 
 const ACCOUNT_NAV: NavItem[] = [{ href: "/account/password", label: "Change Password", icon: "🔑" }];
+const EMPLOYEE_ACCOUNT_NAV: NavItem[] = [{ href: "/account/alerts", label: "Meal Alarms", icon: "🔔" }, ...ACCOUNT_NAV];
 
 /** The four or five places people use most, shown as tabs at the bottom of a phone (the rest live under "More"). */
 const BOTTOM_NAV: Record<string, NavItem[]> = {
@@ -83,9 +84,10 @@ export default function Shell({
   const baseNav = role === "EMPLOYEE" ? EMPLOYEE_NAV : role === "CATERING" ? CATERING_NAV : HR_NAV;
   const nav = role === "SUPER_ADMIN" ? [...baseNav, ...SUPER_ADMIN_ONLY_NAV] : role === "HR_ADMIN" ? [...baseNav, ...HR_CALENDAR_NAV] : baseNav;
   const bottomNav = BOTTOM_NAV[role] ?? [];
+  const accountNav = role === "EMPLOYEE" ? EMPLOYEE_ACCOUNT_NAV : ACCOUNT_NAV;
 
   // The page title shown in the phone's top bar: the longest nav entry that matches the current URL.
-  const current = [...nav, ...ACCOUNT_NAV]
+  const current = [...nav, ...accountNav]
     .filter((item) => !!pathname && pathname.startsWith(item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const pageTitle = current ? current.label : "Meal System";
@@ -128,7 +130,7 @@ export default function Shell({
           ))}
         </nav>
         <div className="px-3 py-3 border-t border-white/10 space-y-1">
-          {ACCOUNT_NAV.map((item) => (
+          {accountNav.map((item) => (
             <NavLink key={item.href} item={item} active={!!pathname?.startsWith(item.href)} />
           ))}
         </div>
@@ -171,7 +173,7 @@ export default function Shell({
           ))}
         </nav>
         <div className="px-3 py-3 border-t border-white/10 space-y-1">
-          {ACCOUNT_NAV.map((item) => (
+          {accountNav.map((item) => (
             <NavLink key={item.href} item={item} active={!!pathname?.startsWith(item.href)} onClick={() => setMenuOpen(false)} />
           ))}
           <button className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-red-300 hover:bg-white/10" onClick={logout}>

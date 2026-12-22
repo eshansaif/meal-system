@@ -4,7 +4,7 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
   experimental: {
-    serverComponentsExternalPackages: ["pdfkit", "exceljs"]
+    serverComponentsExternalPackages: ["pdfkit", "exceljs", "web-push"]
   },
   async headers() {
     return [

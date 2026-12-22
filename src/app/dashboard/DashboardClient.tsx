@@ -60,6 +60,7 @@ function currentMonthStr() {
 export default function DashboardClient({ session }: { session: ServerSession }) {
   const [mealTypes, setMealTypes] = useState<MealTypeInfo[] | null>(null);
   const [summary, setSummary] = useState<any>(null);
+  const [alarmHint, setAlarmHint] = useState(false);
 
   const loadSummary = useCallback(async () => {
     const dashRes = await apiGet("/api/dashboard/employee");
@@ -69,6 +70,10 @@ export default function DashboardClient({ session }: { session: ServerSession })
   useEffect(() => {
     apiGet<MealTypeInfo[]>("/api/meal-types?onlyEnabled=true").then((r) => setMealTypes(r.success && r.data ? r.data : []));
     loadSummary();
+    // Offer meal alarms to anyone who has none set up yet (only when the server is ready for them).
+    apiGet("/api/push/config").then((r) => {
+      if (r.success && r.data && r.data.configured && r.data.devices === 0) setAlarmHint(true);
+    });
   }, [loadSummary]);
 
   return (
@@ -76,6 +81,15 @@ export default function DashboardClient({ session }: { session: ServerSession })
       <h1 className="text-xl font-semibold text-ink-900 mb-4">
         {mealTypes && mealTypes.length === 1 ? `Today’s ${mealTypes[0].name}` : "Today’s Meals"}
       </h1>
+
+      {alarmHint && (
+        <div className="card p-4 mb-4 bg-brand-50/60 border-brand-100 flex items-center justify-between gap-3 flex-wrap">
+          <div className="text-sm text-ink-700">
+            <span className="font-semibold text-ink-900">🔔 Get an alarm before the cutoff.</span> Never forget to answer — you can reply Yes / No right from the notification.
+          </div>
+          <Link href="/account/alerts" className="btn btn-primary whitespace-nowrap">Turn on alarms</Link>
+        </div>
+      )}
 
       {mealTypes === null ? (
         <CardSkeleton lines={2} />
